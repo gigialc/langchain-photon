@@ -7,13 +7,19 @@ the ones Photon receives. No agent runtime is running, so an accepted message st
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any, cast
 
 import pytest
-from managed_deepagents._channels.http import ingress
 
-from langchain_photon import photon_channel
-from tests.support import PNG, SECRET, FakePhoton, delivery, event, received, text
+if sys.version_info < (3, 12):
+    # managed-deepagents 0.10 declares Python 3.11 but its runtime does not import there.
+    pytest.skip("Managed Agents' request handler needs Python 3.12 or later", allow_module_level=True)
+
+from managed_deepagents._channels.http import ingress  # noqa: E402
+
+from langchain_photon import photon_channel  # noqa: E402
+from tests.support import PNG, SECRET, FakePhoton, delivery, event, received, text  # noqa: E402
 
 
 async def serve(photon: FakePhoton, payload: dict[str, Any], **signing: Any) -> tuple[int, dict[str, Any]]:
