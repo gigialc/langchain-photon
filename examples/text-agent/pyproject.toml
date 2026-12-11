@@ -1,0 +1,14 @@
+[project]
+name = "text-agent"
+version = "0.0.0"
+description = "A LangChain agent you can text, through Photon, running on your own machine."
+requires-python = ">=3.11"
+dependencies = [
+  "langchain>=1.5",
+  "langchain-anthropic>=1.7",
+  "langchain-photon[heic]",
+]
+
+# Until langchain-photon is on PyPI, use the copy in this repository.
+[tool.uv.sources]
+langchain-photon = { path = "../..", editable = true }

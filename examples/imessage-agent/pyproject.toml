@@ -1,0 +1,13 @@
+[project]
+name = "imessage-agent"
+version = "0.0.0"
+description = "A Managed Agent you can text, through Photon."
+requires-python = ">=3.12"
+dependencies = [
+  "langchain-anthropic>=1.7",
+  "langchain-photon[mda,heic]",
+]
+
+# Until langchain-photon is on PyPI, use the copy in this repository.
+[tool.uv.sources]
+langchain-photon = { path = "../..", editable = true }

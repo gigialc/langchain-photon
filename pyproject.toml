@@ -1,0 +1,89 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "langchain-photon"
+version = "0.1.0"
+description = "Photon messaging for LangChain: give any LangChain agent a phone number on iMessage, SMS, WhatsApp and Telegram, run it anywhere or deploy it as a Managed Agents channel."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Photon" }]
+keywords = ["langchain", "deepagents", "managed-deep-agents", "photon", "imessage", "sms", "whatsapp", "telegram", "agents"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
+]
+dependencies = [
+  "langchain-core>=1.7,<2",
+  # Photon's client is 0.x and changes its request models between minor releases, so the range is
+  # one minor wide: the one the tests and the live runs use.
+  "photonhq-api>=0.8.0,<0.9",
+  # The event stream PhotonListener receives on.
+  "python-socketio[asyncio_client]>=5.11,<6",
+]
+
+[project.optional-dependencies]
+# The Managed Agents channel. An extra, so agents that only use the tools stay light.
+mda = ["managed-deepagents>=0.10,<0.11"]
+# Show iPhone HEIC photos to the model by converting them to JPEG.
+heic = ["pillow>=11.1", "pillow-heif>=1.1"]
+
+[project.urls]
+Repository = "https://github.com/photon-hq/langchain"
+Documentation = "https://photon.codes/docs/beta/integrations/langchain"
+
+[dependency-groups]
+dev = [
+  "managed-deepagents>=0.10,<0.11",
+  "langgraph>=1.0",
+  "starlette>=1.6",
+  "pillow>=11.1",
+  "pillow-heif>=1.1",
+  "pyright==1.1.414",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
+  "ruff==0.17.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/langchain_photon"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/langchain_photon", "tests", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+# The output of `mda build`.
+extend-exclude = [".mda"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+# Photon API results are JSON dicts; unknown-type reports on them add noise without catching bugs.
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportPrivateUsage = false
+# python-socketio and langgraph ship no type stubs.
+reportMissingTypeStubs = false
+venvPath = "."
+venv = ".venv"
