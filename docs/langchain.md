@@ -132,8 +132,8 @@ uv add "langchain-photon[mda]"
 
 > [!NOTE]
 >
-> Use Python 3.12 or later for the agent project. `managed-deepagents` 0.10 declares 3.11, but `mda deploy`
-> fails there with a pydantic `TypedDict` error.
+> `mda deploy` needs Python 3.12 or later. If the project is on an older Python, `langchain-photon init`
+> pins 3.12 for you in the next step.
 
 Add the `heic` extra to show iPhone photos to the model: `uv add "langchain-photon[mda,heic]"`.
 
