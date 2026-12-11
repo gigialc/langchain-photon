@@ -137,7 +137,18 @@ uv add "langchain-photon[mda]"
 
 Add the `heic` extra to show iPhone photos to the model: `uv add "langchain-photon[mda,heic]"`.
 
-## 2. Add the channel
+## 2. Add the project credentials
+
+Add your project ID and API key to the agent's `.env`:
+
+```bash .env
+PHOTON_PROJECT_ID=pho_prj_REPLACE_WITH_YOUR_PROJECT_ID
+PHOTON_API_KEY=pho_sk_REPLACE_WITH_YOUR_PROJECT_API_KEY
+```
+
+`mda deploy` forwards the values in `.env` as deployment secrets.
+
+## 3. Add the channel
 
 ```bash
 uv run langchain-photon init
@@ -154,17 +165,8 @@ channel = photon_channel()
 The file name becomes the channel name and the endpoint path. This declaration is served at
 `/channels/photon/events`.
 
-## 3. Add the project credentials
-
-Add your project ID and API key to the agent's `.env`:
-
-```bash .env
-PHOTON_PROJECT_ID=pho_prj_REPLACE_WITH_YOUR_PROJECT_ID
-PHOTON_API_KEY=pho_sk_REPLACE_WITH_YOUR_PROJECT_API_KEY
-```
-
-`mda deploy` forwards the values in `.env` as deployment secrets. To confirm that the credentials work,
-run `uv run langchain-photon check`. It lists the lines connected to the project.
+The command also prepares a webhook destination for `message.received`, switched off, and saves its signing
+secret to `.env` as `PHOTON_WEBHOOK_SECRET`. It does not print the secret.
 
 ## 4. Deploy the agent
 
@@ -172,22 +174,20 @@ run `uv run langchain-photon check`. It lists the lines connected to the project
 uv run mda deploy
 ```
 
-Copy the Agent Server URL that the command prints.
-
 ## 5. Connect the webhook
 
 ```bash
-uv run langchain-photon connect https://REPLACE_WITH_YOUR_AGENT_SERVER_URL
-uv run mda deploy
+uv run langchain-photon connect
 ```
 
-`connect` creates a webhook destination for `message.received` that points to the agent, and saves the
-destination's signing secret to `.env` as `PHOTON_WEBHOOK_SECRET`. It does not print the secret. The second
-deploy gives the agent the secret, so it can verify deliveries.
+`connect` finds the deployed agent in LangSmith, points the webhook destination at it, switches the
+destination on, and prints the number to text. To name the agent yourself, pass the Agent Server URL that
+`mda deploy` prints: `uv run langchain-photon connect https://REPLACE_WITH_YOUR_AGENT_SERVER_URL`.
 
 To set this up by hand, open your project's [Webhooks](https://app.beta.photon.codes/project/webhooks)
 page, select **Add a destination**, and use the URL `https://<agent-server-url>/channels/photon/events`
-with the event `message.received`. Photon shows the signing secret once.
+with the event `message.received`. Photon shows the signing secret once. Add it to `.env` as
+`PHOTON_WEBHOOK_SECRET` and deploy again.
 
 > [!WARNING]
 >

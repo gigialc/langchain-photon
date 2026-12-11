@@ -24,14 +24,38 @@ def project(tmp_path: Path, photon: FakePhoton, monkeypatch: pytest.MonkeyPatch)
     return tmp_path
 
 
-def test_init_adds_the_channel_file_once(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_init_adds_the_channel_and_prepares_a_switched_off_webhook(
+    project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert cli.main(["--dir", str(project), "init"]) == 0
-    channel = project / "channels" / "photon.py"
-    assert "channel = photon_channel()" in channel.read_text()
-    channel.write_text("# mine\n")
+    assert "channel = photon_channel()" in (project / "channels" / "photon.py").read_text()
+    (destination,) = photon.destinations
+    assert destination["status"] == "disabled"
+    assert destination["url"] == cli.PENDING_URL
+    assert destination["name"] == f"langchain-photon: {project.name}"
+    assert destination["enabledEvents"] == ["message.received"]
+    assert cli.read_env(project / ".env")[cli.SECRET_NAME] == SECRET
+    assert (project / ".env").stat().st_mode & 0o777 == 0o600
+    assert SECRET not in capsys.readouterr().out
+
+
+def test_init_twice_changes_nothing(project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--dir", str(project), "init"]) == 0
-    assert channel.read_text() == "# mine\n"
-    assert "already exists" in capsys.readouterr().out
+    (project / "channels" / "photon.py").write_text("# mine\n")
+    first = photon.destinations[0]["destinationId"]
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    assert (project / "channels" / "photon.py").read_text() == "# mine\n"
+    assert [d["destinationId"] for d in photon.destinations] == [first]
+    assert "already prepared" in capsys.readouterr().out
+
+
+def test_init_remakes_the_webhook_when_its_secret_is_lost(project: Path, photon: FakePhoton) -> None:
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    first = photon.destinations[0]["destinationId"]
+    (project / ".env").unlink()
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    (remade,) = photon.destinations
+    assert remade["destinationId"] != first
 
 
 def test_init_refuses_a_directory_that_is_not_an_agent_project(tmp_path: Path) -> None:
@@ -39,38 +63,66 @@ def test_init_refuses_a_directory_that_is_not_an_agent_project(tmp_path: Path) -
     assert not (tmp_path / "channels").exists()
 
 
-def test_connect_creates_the_destination_and_saves_the_secret_without_printing_it(
+def test_init_without_keys_still_adds_the_channel_and_says_what_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("PHOTON_PROJECT_ID", "PHOTON_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "agent.py").write_text("agent = None\n")
+    assert cli.main(["--dir", str(tmp_path), "init"]) == 1
+    assert (tmp_path / "channels" / "photon.py").is_file()
+    assert "PHOTON_PROJECT_ID" in capsys.readouterr().out
+
+
+def test_connect_points_the_prepared_webhook_at_the_agent_and_switches_it_on(
     project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (project / ".env").write_text("PHOTON_API_KEY=pho_sk_test\nPHOTON_WEBHOOK_SECRET=\n")
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    prepared = photon.destinations[0]["destinationId"]
+    capsys.readouterr()
     assert cli.main(["--dir", str(project), "connect", AGENT_URL]) == 0
     (destination,) = photon.destinations
+    assert destination["destinationId"] == prepared
     assert destination["url"] == ENDPOINT
-    assert destination["enabledEvents"] == ["message.received"]
-    assert destination["apiVersion"] == "2026-07-01"
-    env = cli.read_env(project / ".env")
-    assert env == {"PHOTON_API_KEY": "pho_sk_test", "PHOTON_WEBHOOK_SECRET": SECRET}
-    assert (project / ".env").stat().st_mode & 0o777 == 0o600
+    assert destination["status"] == "enabled"
+    out = capsys.readouterr().out
+    assert "deploy" not in out
+    assert "Text +14155550188 (imessage) to reach your agent." in out
+
+
+def test_connect_finds_the_agent_in_langsmith_when_no_url_is_given(
+    project: Path, photon: FakePhoton, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def found(_: Path) -> str:
+        return AGENT_URL
+
+    monkeypatch.setattr(cli, "find_agent_url", found)
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    assert cli.main(["--dir", str(project), "connect"]) == 0
+    assert photon.destinations[0]["url"] == ENDPOINT
+
+
+def test_connect_without_init_creates_the_webhook_and_asks_for_one_more_deploy(
+    project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["--dir", str(project), "connect", ENDPOINT + "/"]) == 0
+    (destination,) = photon.destinations
+    assert destination["url"] == ENDPOINT
+    assert destination["status"] == "enabled"
+    assert cli.read_env(project / ".env")[cli.SECRET_NAME] == SECRET
     out = capsys.readouterr().out
     assert SECRET not in out
-    assert "Then: text +14155550188 (imessage) to reach your agent." in out
+    assert "Run `mda deploy` again" in out
 
 
-def test_connect_accepts_the_endpoint_itself_and_rejects_plain_http(project: Path, photon: FakePhoton) -> None:
-    assert cli.main(["--dir", str(project), "connect", ENDPOINT + "/"]) == 0
-    assert photon.destinations[0]["url"] == ENDPOINT
+def test_connect_rejects_plain_http(project: Path, photon: FakePhoton) -> None:
     assert cli.main(["--dir", str(project), "connect", "http://my-agent.example"]) == 1
-    assert len(photon.destinations) == 1
+    assert photon.destinations == []
 
 
-def test_connect_leaves_an_existing_destination_unless_asked_to_replace_it(project: Path, photon: FakePhoton) -> None:
-    assert cli.main(["--dir", str(project), "connect", AGENT_URL]) == 0
-    first = photon.destinations[0]["destinationId"]
-    assert cli.main(["--dir", str(project), "connect", AGENT_URL]) == 1
-    assert [d["destinationId"] for d in photon.destinations] == [first]
-    assert cli.main(["--dir", str(project), "connect", AGENT_URL, "--replace"]) == 0
-    (replacement,) = photon.destinations
-    assert replacement["destinationId"] != first
+def test_the_agent_name_comes_from_agent_py(tmp_path: Path) -> None:
+    (tmp_path / "agent.py").write_text('agent = define_deep_agent(\n    name="coffee-guide",\n)\n')
+    assert cli.agent_name(tmp_path) == "coffee-guide"
 
 
 def test_check_lists_the_lines_and_reports_a_refusal(

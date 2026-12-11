@@ -1,11 +1,11 @@
-"""``langchain-photon``: set up the Photon side of an agent from the terminal.
+"""``langchain-photon``: set up the Photon side of a Managed Agent from the terminal.
 
-    langchain-photon check                 Is the project reachable, and which lines does it have?
-    langchain-photon init                  Add channels/photon.py to a Managed Agents project.
-    langchain-photon connect <agent-url>   Point a Photon webhook at the deployed agent and save its secret.
+    langchain-photon init       Add channels/photon.py and prepare the Photon webhook. Run before `mda deploy`.
+    langchain-photon connect    Point the webhook at the deployed agent and switch it on. Run after `mda deploy`.
+    langchain-photon check      Is the project reachable, and which number do people text?
 
-Each command reads ``PHOTON_PROJECT_ID`` and ``PHOTON_API_KEY`` from the environment, then from the
-project's ``.env``. Secrets are written to ``.env`` and never printed.
+Each command reads its keys from the environment, then from the project's ``.env``. Secrets are written to
+``.env`` and never printed.
 """
 
 from __future__ import annotations
@@ -13,9 +13,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 from langchain_photon.client import PhotonClient, PhotonConfigError, describe_error
 
@@ -30,6 +33,9 @@ channel = photon_channel()
 
 EVENTS_PATH = "/channels/photon/events"
 SECRET_NAME = "PHOTON_WEBHOOK_SECRET"
+PENDING_URL = "https://pending.invalid" + EVENTS_PATH
+"""Where a prepared webhook points until the agent has an address. It is switched off, so nothing is sent."""
+LANGSMITH_HOST_API = "https://api.host.langchain.com"
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -110,8 +116,39 @@ async def check(project: Path) -> int:
         await client.aclose()
 
 
-def init(project: Path) -> int:
-    """Add ``channels/photon.py`` to a Managed Agents project."""
+def agent_name(project: Path) -> str:
+    """The agent's name from ``agent.py``, which is also the name of its deployment."""
+    source = (project / "agent.py").read_text() if (project / "agent.py").is_file() else ""
+    found = re.search(r"""name\s*=\s*["']([^"']+)["']""", source)
+    return found.group(1) if found else project.name
+
+
+def _webhook_name(project: Path) -> str:
+    return f"langchain-photon: {agent_name(project)}"
+
+
+async def find_agent_url(project: Path) -> str:
+    """The deployed agent's address, looked up in LangSmith by the agent's name."""
+    env = read_env(project / ".env")
+    key = os.getenv("LANGSMITH_API_KEY") or env.get("LANGSMITH_API_KEY")
+    if not key:
+        raise ValueError("Pass the Agent Server URL that `mda deploy` prints, or set LANGSMITH_API_KEY.")
+    host = os.getenv("LANGSMITH_HOST_API_URL") or env.get("LANGSMITH_HOST_API_URL") or LANGSMITH_HOST_API
+    async with httpx.AsyncClient(timeout=30) as http:
+        response = await http.get(f"{host}/v2/deployments", headers={"X-Api-Key": key})
+    deployments = response.json().get("resources", []) if response.status_code == 200 else []
+    name = agent_name(project)
+    urls = [d.get("url") for d in deployments if d.get("name") == name and d.get("url")]
+    if len(urls) != 1:
+        raise ValueError(
+            f"Could not find a deployed agent named {name!r} in LangSmith. Run `mda deploy` first, "
+            "or pass the Agent Server URL it prints."
+        )
+    return str(urls[0])
+
+
+async def init(project: Path) -> int:
+    """Add ``channels/photon.py`` and prepare the Photon webhook, so one ``mda deploy`` is enough."""
     if not (project / "agent.py").is_file():
         print(f"{project} has no agent.py. Run this in a Managed Agents project (see `mda init`).")
         return 1
@@ -122,30 +159,50 @@ def init(project: Path) -> int:
         target.parent.mkdir(exist_ok=True)
         target.write_text(CHANNEL_FILE)
         print(f"Created {target.relative_to(project)}.")
-    print("Next: `mda deploy`, then `langchain-photon connect <agent-url>` with the URL it prints.")
-    return 0
+    try:
+        client = _client(project)
+    except PhotonConfigError:
+        print("Add PHOTON_PROJECT_ID and PHOTON_API_KEY to .env, then run `langchain-photon init` again.")
+        return 1
+    try:
+        if client.project_id.startswith("pho_org_"):
+            print("PHOTON_PROJECT_ID is an organization ID. Use the project ID, which starts with pho_prj_.")
+            return 1
+        name = _webhook_name(project)
+        mine = [d for d in await client.webhook_destinations() if d.get("name") == name]
+        if mine and read_env(project / ".env").get(SECRET_NAME):
+            print("The Photon webhook is already prepared.")
+        else:
+            for destination in mine:
+                await client.delete_webhook_destination(str(destination["destinationId"]))
+            _, secret = await client.create_webhook_destination(PENDING_URL, name=name, enabled=False)
+            write_env(project / ".env", SECRET_NAME, secret)
+            print(f"Prepared the Photon webhook and saved {SECRET_NAME} to .env.")
+        print("Next: `mda deploy`, then `langchain-photon connect`.")
+        return 0
+    finally:
+        await client.aclose()
 
 
-async def connect(project: Path, agent_url: str, *, replace: bool) -> int:
-    """Create the webhook destination for a deployed agent and save its signing secret to ``.env``."""
-    url = events_url(agent_url)
+async def connect(project: Path, agent_url: str | None) -> int:
+    """Point the Photon webhook at the deployed agent and switch it on."""
+    url = events_url(agent_url or await find_agent_url(project))
     client = _client(project)
     try:
-        existing = [d for d in await client.webhook_destinations() if d.get("url") == url]
-        if existing and not replace:
-            print(
-                "Photon already sends events to this agent. Its signing secret cannot be read again.\n"
-                f"If {SECRET_NAME} is lost, run this again with --replace to make a new destination."
-            )
-            return 1
-        for destination in existing:
-            await client.delete_webhook_destination(str(destination["destinationId"]))
-        _, secret = await client.create_webhook_destination(url, name="LangSmith Managed Agent (langchain-photon)")
-        write_env(project / ".env", SECRET_NAME, secret)
-        print(f"Photon now sends message.received to {url}")
-        print(f"Saved {SECRET_NAME} to .env. Run `mda deploy` again so the agent can verify deliveries.")
+        name = _webhook_name(project)
+        mine = [d for d in await client.webhook_destinations() if d.get("name") == name]
+        if mine and read_env(project / ".env").get(SECRET_NAME):
+            await client.update_webhook_destination(str(mine[0]["destinationId"]), url=url, enabled=True)
+            print(f"Photon now sends texts to {url}")
+        else:
+            for destination in mine:
+                await client.delete_webhook_destination(str(destination["destinationId"]))
+            _, secret = await client.create_webhook_destination(url, name=name)
+            write_env(project / ".env", SECRET_NAME, secret)
+            print(f"Photon now sends texts to {url}")
+            print(f"Saved {SECRET_NAME} to .env. Run `mda deploy` again so the agent can verify deliveries.")
         if where := _where_to_text(await _lines(client)):
-            print(f"Then: {where[0].lower()}{where[1:]}")
+            print(where)
         return 0
     finally:
         await client.aclose()
@@ -155,19 +212,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="langchain-photon", description="Set up Photon for a LangChain agent.")
     parser.add_argument("--dir", type=Path, default=Path.cwd(), help="The agent project. Defaults to this directory.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check", help="Check the Photon credentials and list the project's lines.")
-    commands.add_parser("init", help="Add channels/photon.py to a Managed Agents project.")
-    connecting = commands.add_parser("connect", help="Point a Photon webhook at a deployed agent.")
-    connecting.add_argument("agent_url", help="The Agent Server URL that `mda deploy` prints.")
-    connecting.add_argument("--replace", action="store_true", help="Replace the destination that already exists.")
+    commands.add_parser("init", help="Add channels/photon.py and prepare the Photon webhook. Run before `mda deploy`.")
+    connecting = commands.add_parser("connect", help="Point the webhook at the deployed agent. Run after `mda deploy`.")
+    connecting.add_argument("agent_url", nargs="?", help="The Agent Server URL. Looked up in LangSmith when omitted.")
+    commands.add_parser("check", help="Check the Photon keys and print the number to text.")
     args = parser.parse_args(argv)
     project: Path = args.dir.resolve()
     try:
         if args.command == "init":
-            return init(project)
+            return asyncio.run(init(project))
         if args.command == "check":
             return asyncio.run(check(project))
-        return asyncio.run(connect(project, args.agent_url, replace=args.replace))
+        return asyncio.run(connect(project, args.agent_url))
     except (PhotonConfigError, ValueError) as error:
         print(error)
         return 1

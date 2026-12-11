@@ -55,18 +55,16 @@ Run the file and text your Photon number. A complete project is in [`examples/te
 LangSmith runs the agent for you as a [Managed Agent](https://docs.langchain.com/langsmith/python/managed-agents-overview),
 so it answers with your laptop closed.
 
+**1. Create the agent and install the package**
+
 ```bash
-# 1. Create the agent project
 uvx --from managed-deepagents mda init my-agent --model anthropic:claude-sonnet-5-5
 cd my-agent
 uv python pin 3.12
-
-# 2. Add Photon
 uv add "langchain-photon[mda] @ git+https://github.com/gigialc/langchain-photon" langchain-anthropic
-uv run langchain-photon init
 ```
 
-Put your keys in the project's `.env`:
+**2. Put your keys in the project's `.env`**
 
 ```bash
 LANGSMITH_API_KEY=...
@@ -75,21 +73,19 @@ PHOTON_PROJECT_ID=pho_prj_...
 PHOTON_API_KEY=pho_sk_...
 ```
 
-```bash
-# 3. Check the keys. This also prints the number to text.
-uv run langchain-photon check
+**3. Add Photon, deploy, connect**
 
-# 4. Deploy, connect Photon to the agent, and deploy once more
+```bash
+uv run langchain-photon init
 uv run mda deploy
-uv run langchain-photon connect https://<agent-server-url>
-uv run mda deploy
+uv run langchain-photon connect
 ```
 
-`<agent-server-url>` is on the line that starts with `Agent Server` in the output of `mda deploy`. It ends
-in `.langgraph.app`. `connect` creates the Photon webhook and saves its signing secret to `.env`; the second
-deploy hands that secret to the agent.
+- `init` adds the channel file and prepares the Photon webhook.
+- `mda deploy` puts the agent on LangSmith.
+- `connect` points the webhook at the agent, switches it on, and prints the number to text.
 
-Text your Photon number. A complete project is in [`examples/imessage-agent`](examples/imessage-agent).
+Text that number. A complete project is in [`examples/imessage-agent`](examples/imessage-agent).
 
 ## What you get
 

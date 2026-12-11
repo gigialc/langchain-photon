@@ -188,21 +188,44 @@ class PhotonClient:
         return cast(list[dict[str, Any]], items) if isinstance(items, list) else []
 
     async def create_webhook_destination(
-        self, url: str, *, name: str = "langchain-photon", events: tuple[str, ...] = ("message.received",)
+        self,
+        url: str,
+        *,
+        name: str = "langchain-photon",
+        events: tuple[str, ...] = ("message.received",),
+        enabled: bool = True,
     ) -> tuple[dict[str, Any], str]:
         """Send the project's events to ``url``. Returns the destination and its signing secret.
 
         Photon shows the signing secret (``whsec_...``) only in this answer. Store it; it cannot be read again.
+        A destination created with ``enabled=False`` receives nothing until it is enabled.
         """
         created = await self._call(
             "POST",
             "/webhooks/destinations",
-            json={"name": name, "url": url, "apiVersion": PHOTON_API_VERSION, "enabledEvents": list(events)},
+            json={
+                "name": name,
+                "url": url,
+                "apiVersion": PHOTON_API_VERSION,
+                "enabledEvents": list(events),
+                "status": "enabled" if enabled else "disabled",
+            },
         )
         secret = created.get("signingSecret") if isinstance(created, dict) else None
         if not isinstance(secret, str) or not secret.startswith("whsec_"):
             raise PhotonRequestError(502, {"code": "NO_SIGNING_SECRET", "title": "Photon returned no signing secret"})
         return cast(dict[str, Any], created["destination"]), secret
+
+    async def update_webhook_destination(
+        self, destination_id: str, *, url: str | None = None, enabled: bool | None = None
+    ) -> None:
+        """Change where a destination delivers, or switch it on or off. Its signing secret stays the same."""
+        changes: dict[str, str] = {}
+        if url is not None:
+            changes["url"] = url
+        if enabled is not None:
+            changes["status"] = "enabled" if enabled else "disabled"
+        await self._call("PATCH", f"/webhooks/destinations/{destination_id}", json=changes)
 
     async def delete_webhook_destination(self, destination_id: str) -> None:
         await self._call("DELETE", f"/webhooks/destinations/{destination_id}")

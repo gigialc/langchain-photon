@@ -11,16 +11,12 @@ A Managed Agent you can text. Three files do the work:
 ```bash
 cp .env.example .env    # fill in the values
 uv sync
+uv run langchain-photon init
 uv run mda deploy
+uv run langchain-photon connect
 ```
 
-`mda deploy` prints the Agent Server URL. Connect Photon to it and deploy once more:
-
-```bash
-uv run langchain-photon connect https://<agent-server-url>
-uv run mda deploy
-```
-
-`connect` creates the Photon webhook and saves its signing secret to `.env`. Then text your Photon line.
+`init` prepares the Photon webhook, and `connect` points it at the deployed agent and prints the number to
+text.
 
 To try the agent without Photon first, run `uv run mda chat`.

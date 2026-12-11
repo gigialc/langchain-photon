@@ -171,6 +171,11 @@ class FakePhoton:
             destination = {**json.loads(request.content), "destinationId": f"pho_whd_{len(self.requests)}"}
             self.destinations.append(destination)
             return httpx.Response(201, json={"destination": destination, "signingSecret": SECRET})
+        if path.startswith("/webhooks/destinations/") and request.method == "PATCH":
+            for destination in self.destinations:
+                if destination["destinationId"] == path.rsplit("/", 1)[-1]:
+                    destination.update(json.loads(request.content))
+            return httpx.Response(200, json={})
         if path.startswith("/webhooks/destinations/") and request.method == "DELETE":
             self.destinations = [d for d in self.destinations if d["destinationId"] != path.rsplit("/", 1)[-1]]
             return httpx.Response(204)
