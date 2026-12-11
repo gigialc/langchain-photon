@@ -149,7 +149,7 @@ PHOTON_PROJECT_ID=pho_prj_...
 PHOTON_API_KEY=pho_sk_...        # needs project:read and project:write
 ```
 
-`uv run langchain-photon check` confirms they work and lists the project's lines.
+`uv run langchain-photon check` confirms they work, lists the project's lines, and prints the number to text.
 
 **4. Deploy, then connect Photon**
 

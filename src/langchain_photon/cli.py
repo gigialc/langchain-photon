@@ -62,6 +62,11 @@ def events_url(agent_url: str) -> str:
     url = agent_url.strip().rstrip("/")
     if not url.startswith("https://"):
         raise ValueError("The agent URL must start with https://")
+    if url.split("/")[2].endswith("smith.langchain.com"):
+        raise ValueError(
+            "That is the LangSmith dashboard link. Use the Agent Server URL that `mda deploy` prints, "
+            "on the line that starts with `Agent Server`."
+        )
     return url if url.endswith(EVENTS_PATH) else url + EVENTS_PATH
 
 
@@ -74,6 +79,18 @@ def _client(project: Path) -> PhotonClient:
     )
 
 
+async def _lines(client: PhotonClient) -> list[tuple[str, str]]:
+    """The project's lines as (platform, handle), such as ("imessage", "+14155550100")."""
+    page: dict[str, Any] = await client.request("list_users", query={"pageSize": 100})
+    agents = [user for user in page.get("items", []) if user.get("kind") == "agent"]
+    return sorted({(str(user.get("platform")), str(user.get("handle") or "")) for user in agents})
+
+
+def _where_to_text(lines: list[tuple[str, str]]) -> str:
+    reachable = [f"{handle} ({platform})" for platform, handle in lines if handle]
+    return f"Text {' or '.join(reachable)} to reach your agent." if reachable else ""
+
+
 async def check(project: Path) -> int:
     """Confirm the credentials work and list the project's lines."""
     client = _client(project)
@@ -81,12 +98,13 @@ async def check(project: Path) -> int:
         if client.project_id.startswith("pho_org_"):
             print("PHOTON_PROJECT_ID is an organization ID. Use the project ID, which starts with pho_prj_.")
             return 1
-        page: dict[str, Any] = await client.request("list_users", query={"pageSize": 100})
-        lines = sorted({str(user.get("platform")) for user in page.get("items", []) if user.get("kind") == "agent"})
+        lines = await _lines(client)
         if not lines:
             print("The project is reachable but has no lines yet. Connect one in the Photon dashboard.")
             return 1
-        print(f"Connected. Lines: {', '.join(lines)}.")
+        print(f"Connected. Lines: {', '.join(sorted({platform for platform, _ in lines}))}.")
+        if where := _where_to_text(lines):
+            print(where)
         return 0
     finally:
         await client.aclose()
@@ -126,6 +144,8 @@ async def connect(project: Path, agent_url: str, *, replace: bool) -> int:
         write_env(project / ".env", SECRET_NAME, secret)
         print(f"Photon now sends message.received to {url}")
         print(f"Saved {SECRET_NAME} to .env. Run `mda deploy` again so the agent can verify deliveries.")
+        if where := _where_to_text(await _lines(client)):
+            print(f"Then: {where[0].lower()}{where[1:]}")
         return 0
     finally:
         await client.aclose()

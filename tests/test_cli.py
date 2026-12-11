@@ -51,7 +51,9 @@ def test_connect_creates_the_destination_and_saves_the_secret_without_printing_i
     env = cli.read_env(project / ".env")
     assert env == {"PHOTON_API_KEY": "pho_sk_test", "PHOTON_WEBHOOK_SECRET": SECRET}
     assert (project / ".env").stat().st_mode & 0o777 == 0o600
-    assert SECRET not in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert SECRET not in out
+    assert "Then: text +14155550188 (imessage) to reach your agent." in out
 
 
 def test_connect_accepts_the_endpoint_itself_and_rejects_plain_http(project: Path, photon: FakePhoton) -> None:
@@ -75,7 +77,9 @@ def test_check_lists_the_lines_and_reports_a_refusal(
     project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cli.main(["--dir", str(project), "check"]) == 0
-    assert "Lines: imessage." in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Lines: imessage." in out
+    assert "Text +14155550188 (imessage) to reach your agent." in out
     photon.fail["/users"] = 403
     assert cli.main(["--dir", str(project), "check"]) == 1
     assert "TEST_FAILURE" in capsys.readouterr().out
@@ -94,3 +98,12 @@ def test_env_files_keep_their_other_lines(tmp_path: Path) -> None:
     cli.write_env(env, "C", "3")
     assert env.read_text() == "# keys\nA=1\nB=2\nC=3\n"
     assert cli.read_env(env) == {"A": "1", "B": "2", "C": "3"}
+
+
+def test_connect_refuses_the_langsmith_dashboard_link(
+    project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dashboard = "https://smith.langchain.com/o/org-id/host/deployments/deployment-id"
+    assert cli.main(["--dir", str(project), "connect", dashboard]) == 1
+    assert photon.destinations == []
+    assert "Agent Server URL" in capsys.readouterr().out
