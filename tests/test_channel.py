@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 import uuid
 from typing import Any, cast
@@ -19,6 +20,9 @@ from langchain_photon import (
 )
 from tests.support import AGENT, HUMAN, PNG, SECRET, SPACE, FakePhoton, delivery, event, received, text
 
+# managed-deepagents 0.10 declares Python 3.11, but declaring a channel fails to import its runtime there.
+needs_mda_runtime = pytest.mark.skipif(sys.version_info < (3, 12), reason="Managed Agents needs Python 3.12 or later")
+
 
 def adapter(photon: FakePhoton, **options: Any) -> PhotonChannelAdapter:
     return PhotonChannelAdapter(client=photon.client(), webhook_secret=SECRET, **options)
@@ -27,6 +31,7 @@ def adapter(photon: FakePhoton, **options: Any) -> PhotonChannelAdapter:
 # -- the declaration ---------------------------------------------------------------
 
 
+@needs_mda_runtime
 def test_declares_an_http_channel_that_replies(photon: FakePhoton) -> None:
     channel = photon_channel(client=photon.client(), webhook_secret=SECRET)
     assert isinstance(channel, HttpChannel)
@@ -36,6 +41,7 @@ def test_declares_an_http_channel_that_replies(photon: FakePhoton) -> None:
     assert manifest["autoReply"] is True
 
 
+@needs_mda_runtime
 def test_importing_the_channel_needs_no_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("PHOTON_PROJECT_ID", "PHOTON_API_KEY", "PHOTON_WEBHOOK_SECRET"):
         monkeypatch.delenv(name, raising=False)
@@ -313,6 +319,7 @@ async def test_typing_is_left_alone_after_an_answer(photon: FakePhoton) -> None:
     assert photon.requests == []
 
 
+@needs_mda_runtime
 async def test_a_custom_error_message_replaces_the_default(photon: FakePhoton) -> None:
     channel = photon_channel(client=photon.client(), webhook_secret=SECRET, error_message="Something broke. Try again?")
     assert channel.on_error is not None
