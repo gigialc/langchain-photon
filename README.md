@@ -91,6 +91,7 @@ A complete project is in [`examples/text-agent`](examples/text-agent).
 | `platforms` | all except email | The platforms to answer. |
 | `allow_groups` | `False` | Answer in group conversations. |
 | `accept` | none | Called with each `PhotonMessage`; return `False` to ignore it. May be async. |
+| `context` | none | Called with each accepted `PhotonMessage`; return text the model should know for this turn, such as who the sender is. The sender does not see it. May be async. |
 | `mark_read`, `typing_indicator` | `True` | Read receipts and the typing bubble. Both are best effort. |
 | `error_message` | a short apology | The text to send when a run fails. `None` sends nothing. |
 | `max_image_bytes` | 20 MB | The largest inbound image shown to the model. |
@@ -119,17 +120,21 @@ uv add "langchain-photon[mda]"
 Use Python 3.12 or later for the agent project. `managed-deepagents` 0.10 declares 3.11, but `mda deploy` fails
 there with a pydantic `TypedDict` error.
 
-**2. Declare the channel**
+**2. Add the channel**
+
+```bash
+uv run langchain-photon init
+```
+
+This writes `channels/photon.py`, which is the whole integration:
 
 ```python
-# channels/photon.py
 from langchain_photon import photon_channel
 
 channel = photon_channel()
 ```
 
-That is the whole integration. The file name is the channel name, so the agent now accepts Photon events at
-`/channels/photon/events`.
+The file name is the channel name, so the agent now accepts Photon events at `/channels/photon/events`.
 
 **3. Add your Photon credentials**
 
@@ -140,21 +145,23 @@ values in the agent's `.env`. `mda deploy` forwards them as deployment secrets.
 ```bash
 PHOTON_PROJECT_ID=pho_prj_...
 PHOTON_API_KEY=pho_sk_...        # needs project:read and project:write
-PHOTON_WEBHOOK_SECRET=whsec_...  # from step 4
 ```
 
-**4. Deploy, then point Photon at the agent**
+`uv run langchain-photon check` confirms they work and lists the project's lines.
+
+**4. Deploy, then connect Photon**
 
 ```bash
 uv run mda deploy
+uv run langchain-photon connect https://<agent-server-url>
+uv run mda deploy
 ```
 
-In the Photon dashboard, open [Webhooks](https://app.beta.photon.codes/project/webhooks) and add a destination:
-
-- URL: `https://<deployment-url>/channels/photon/events`
-- Events: `message.received`
-
-Photon shows the signing secret (`whsec_...`) once. Save it as `PHOTON_WEBHOOK_SECRET` and deploy again.
+`connect` creates the Photon webhook for `message.received`, pointed at the agent, and saves its signing
+secret to `.env` as `PHOTON_WEBHOOK_SECRET` without printing it. The second deploy gives the agent that
+secret. To do this by hand instead, add the destination in the Photon dashboard under
+[Webhooks](https://app.beta.photon.codes/project/webhooks) with the URL
+`https://<agent-server-url>/channels/photon/events`.
 
 **5. Text your agent**
 
@@ -196,6 +203,7 @@ channel = photon_channel(
 | `platforms` | all except email | The platforms to answer. Email is opt-in because every email sender reports as a person, autoresponders included. |
 | `allow_groups` | `False` | Answer in group conversations. |
 | `accept` | none | Called with each `PhotonMessage`; return `False` to ignore it. May be async. |
+| `context` | none | Called with each accepted `PhotonMessage`; return text the model should know for this turn, such as who the sender is. The sender does not see it. May be async. |
 | `mark_read`, `typing_indicator` | `True` | Read receipts and the typing bubble. |
 | `error_message` | Managed Agents' default | The text to send when a run fails. |
 | `max_image_bytes` | 20 MB | The largest inbound image shown to the model. |

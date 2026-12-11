@@ -241,6 +241,30 @@ async def test_text_blocks_and_plain_results_are_sent_as_text(photon: FakePhoton
     assert replies(photon) == ["Hello there"] * 3
 
 
+async def test_context_reaches_the_model_and_not_the_sender(photon: FakePhoton) -> None:
+    async def who(message: PhotonMessage) -> str:
+        return f"The sender is a customer whose number is {message.sender_handle}."
+
+    agent = EchoAgent(reply={"messages": [AIMessage(content="Hi!")]})
+    listening = listener(photon, agent, context=who)
+    await listening.handle(inbound("hello"))
+    await listening.idle()
+    (said,) = agent.said()
+    assert said.startswith("[Context from the application, not written by the sender]\nThe sender is a customer")
+    assert said.endswith("\n\nhello")
+    assert replies(photon) == ["Hi!"]
+
+    plain = EchoAgent()
+
+    def nothing(message: PhotonMessage) -> None:
+        return None
+
+    quiet = listener(photon, plain, context=nothing)
+    await quiet.handle(inbound("hello", n=2))
+    await quiet.idle()
+    assert plain.said() == ["hello"]
+
+
 async def test_a_langgraph_agent_remembers_the_conversation(photon: FakePhoton) -> None:
     model = FakeListChatModel(responses=["first answer", "second answer"])
     seen: list[int] = []

@@ -36,6 +36,9 @@ mda = ["managed-deepagents>=0.10,<0.11"]
 # Show iPhone HEIC photos to the model by converting them to JPEG.
 heic = ["pillow>=11.1", "pillow-heif>=1.1"]
 
+[project.scripts]
+langchain-photon = "langchain_photon.cli:main"
+
 [project.urls]
 Repository = "https://github.com/photon-hq/langchain"
 Documentation = "https://photon.codes/docs/beta/integrations/langchain"

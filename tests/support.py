@@ -127,6 +127,7 @@ class FakePhoton:
     agents: list[str] = field(default_factory=lambda: [AGENT])
     fail: dict[str, int] = field(default_factory=dict)
     history: list[dict[str, Any]] = field(default_factory=list)
+    destinations: list[dict[str, Any]] = field(default_factory=list)
 
     def client(self) -> PhotonClient:
         http = httpx.AsyncClient(transport=httpx.MockTransport(self._handle))
@@ -164,6 +165,15 @@ class FakePhoton:
         for marker, status in self.fail.items():
             if marker in kind:
                 return httpx.Response(status, json={"code": "TEST_FAILURE", "detail": "refused"})
+        if path == "/webhooks/destinations" and request.method == "GET":
+            return httpx.Response(200, json={"destinations": self.destinations})
+        if path == "/webhooks/destinations" and request.method == "POST":
+            destination = {**json.loads(request.content), "destinationId": f"pho_whd_{len(self.requests)}"}
+            self.destinations.append(destination)
+            return httpx.Response(201, json={"destination": destination, "signingSecret": SECRET})
+        if path.startswith("/webhooks/destinations/") and request.method == "DELETE":
+            self.destinations = [d for d in self.destinations if d["destinationId"] != path.rsplit("/", 1)[-1]]
+            return httpx.Response(204)
         if request.method == "POST" and path == "/messages":
             body = json.loads(request.content)
             return httpx.Response(202, json=self._dispatched(body))

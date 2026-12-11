@@ -100,6 +100,17 @@ async def test_parse_starts_a_run_for_a_text_message(photon: FakePhoton) -> None
     assert cast(dict[str, Any], result.get("raw_event"))["type"] == "message.received"
 
 
+async def test_parse_puts_context_in_front_of_the_message(photon: FakePhoton) -> None:
+    def who(message: PhotonMessage) -> str:
+        return f"The sender's number is {message.sender_handle}."
+
+    result = await adapter(photon, context=who).parse(delivery(event(received(text("hi")))))
+    assert result["type"] == "message"
+    assert result["message"].get("content") == (
+        "[Context from the application, not written by the sender]\nThe sender's number is +14155550123.\n\nhi"
+    )
+
+
 async def test_a_conversation_keeps_one_thread(photon: FakePhoton) -> None:
     first = await adapter(photon).parse(delivery(event(received(text("one")), event_id="pho_evt_1")))
     second = await adapter(photon).parse(delivery(event(received(text("two")), event_id="pho_evt_2")))

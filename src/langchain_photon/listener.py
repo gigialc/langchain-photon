@@ -29,7 +29,15 @@ import socketio
 import socketio.exceptions
 from langchain_core.messages import AIMessage, BaseMessage
 
-from langchain_photon._inbound import DEFAULT_PLATFORMS, Accept, answerable, reply_text, thread_id_for
+from langchain_photon._inbound import (
+    DEFAULT_PLATFORMS,
+    Accept,
+    Context,
+    answerable,
+    reply_text,
+    thread_id_for,
+    with_context,
+)
 from langchain_photon.client import PHOTON_API_VERSION, PhotonClient, describe_error, idempotency_key
 from langchain_photon.events import PhotonEvent, PhotonMessage, WebhookPayloadError
 from langchain_photon.media import DEFAULT_MAX_IMAGE_BYTES, message_content
@@ -99,6 +107,7 @@ class PhotonListener:
         platforms: Collection[str] = DEFAULT_PLATFORMS,
         allow_groups: bool = False,
         accept: Accept | None = None,
+        context: Context | None = None,
         mark_read: bool = True,
         typing_indicator: bool = True,
         error_message: str | None = DEFAULT_ERROR_MESSAGE,
@@ -114,6 +123,8 @@ class PhotonListener:
             platforms: The platforms to answer. Defaults to every messaging platform except email.
             allow_groups: Answer in group conversations too. Off by default, so the agent only answers direct messages.
             accept: Called with each answerable ``PhotonMessage``; return False to ignore it. May be async.
+            context: Called with each accepted ``PhotonMessage``; return text the model should know for this
+                turn, such as who the sender is. The sender does not see it. May be async.
             mark_read: Mark each accepted message as read.
             typing_indicator: Show the typing bubble while the agent works.
             error_message: The text to send when a run fails. ``None`` sends nothing.
@@ -128,6 +139,7 @@ class PhotonListener:
         self.platforms = frozenset(platforms)
         self.allow_groups = allow_groups
         self.accept = accept
+        self.context = context
         self.mark_read = mark_read
         self.typing_indicator = typing_indicator
         self.error_message = error_message
@@ -340,6 +352,7 @@ class PhotonListener:
                 content = await self._content([each for _, each in batch])
                 if not content:
                     return
+                content = await with_context(content, message, self.context)
                 result = await self.agent.ainvoke(
                     {"messages": [{"role": "user", "content": content}]},
                     config={

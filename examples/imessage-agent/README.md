@@ -14,14 +14,13 @@ uv sync
 uv run mda deploy
 ```
 
-`mda deploy` prints the deployment URL. In the Photon dashboard, add a webhook destination for
-`message.received` that points to:
+`mda deploy` prints the Agent Server URL. Connect Photon to it and deploy once more:
 
-```text
-https://<deployment-url>/channels/photon/events
+```bash
+uv run langchain-photon connect https://<agent-server-url>
+uv run mda deploy
 ```
 
-Copy the signing secret into `.env` as `PHOTON_WEBHOOK_SECRET`, run `uv run mda deploy` again, and text your
-Photon line.
+`connect` creates the Photon webhook and saves its signing secret to `.env`. Then text your Photon line.
 
 To try the agent without Photon first, run `uv run mda chat`.

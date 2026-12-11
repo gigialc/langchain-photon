@@ -47,8 +47,8 @@ from langchain_photon import photon_channel
 channel = photon_channel()
 ```
 
-`mda deploy`, point a Photon webhook at the URL it prints, and the agent keeps answering after you close
-your laptop. Every run is traced in LangSmith.
+`mda deploy`, then `langchain-photon connect <url>` to create the Photon webhook and store its signing
+secret, and the agent keeps answering after you close your laptop. Every run is traced in LangSmith.
 
 ## What you get
 

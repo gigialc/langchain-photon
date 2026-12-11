@@ -96,6 +96,7 @@ human approval sends nothing.
 | `platforms` | all except email | The platforms to answer. |
 | `allow_groups` | `False` | Answer in group conversations. |
 | `accept` | none | Called with each `PhotonMessage`; return `False` to ignore it. May be async. |
+| `context` | none | Called with each accepted `PhotonMessage`; return text the model should know for this turn. The sender does not see it. May be async. |
 | `mark_read`, `typing_indicator` | `True` | Read receipts and the typing bubble. Both are best effort. |
 | `error_message` | a short apology | The text to send when a run fails. `None` sends nothing. |
 | `max_image_bytes` | 20 MB | The largest inbound image shown to the model. |
@@ -133,9 +134,13 @@ uv add "langchain-photon[mda]"
 
 Add the `heic` extra to show iPhone photos to the model: `uv add "langchain-photon[mda,heic]"`.
 
-## 2. Declare the channel
+## 2. Add the channel
 
-Create `channels/photon.py`:
+```bash
+uv run langchain-photon init
+```
+
+The command writes `channels/photon.py`:
 
 ```python channels/photon.py
 from langchain_photon import photon_channel
@@ -155,7 +160,8 @@ PHOTON_PROJECT_ID=pho_prj_REPLACE_WITH_YOUR_PROJECT_ID
 PHOTON_API_KEY=pho_sk_REPLACE_WITH_YOUR_PROJECT_API_KEY
 ```
 
-`mda deploy` forwards the values in `.env` as deployment secrets.
+`mda deploy` forwards the values in `.env` as deployment secrets. To confirm that the credentials work,
+run `uv run langchain-photon check`. It lists the lines connected to the project.
 
 ## 4. Deploy the agent
 
@@ -163,25 +169,22 @@ PHOTON_API_KEY=pho_sk_REPLACE_WITH_YOUR_PROJECT_API_KEY
 uv run mda deploy
 ```
 
-Copy the deployment URL that the command prints.
+Copy the Agent Server URL that the command prints.
 
-## 5. Add the webhook destination
-
-Open your project's [Webhooks](https://app.beta.photon.codes/project/webhooks) page and select
-**Add a destination**:
-
-- **URL**: `https://<deployment-url>/channels/photon/events`
-- **Events**: `message.received`
-
-Photon shows the signing secret once. Add it to `.env` and deploy again:
-
-```bash .env
-PHOTON_WEBHOOK_SECRET=whsec_REPLACE_WITH_YOUR_SIGNING_SECRET
-```
+## 5. Connect the webhook
 
 ```bash
+uv run langchain-photon connect https://REPLACE_WITH_YOUR_AGENT_SERVER_URL
 uv run mda deploy
 ```
+
+`connect` creates a webhook destination for `message.received` that points to the agent, and saves the
+destination's signing secret to `.env` as `PHOTON_WEBHOOK_SECRET`. It does not print the secret. The second
+deploy gives the agent the secret, so it can verify deliveries.
+
+To set this up by hand, open your project's [Webhooks](https://app.beta.photon.codes/project/webhooks)
+page, select **Add a destination**, and use the URL `https://<agent-server-url>/channels/photon/events`
+with the event `message.received`. Photon shows the signing secret once.
 
 > [!WARNING]
 >
@@ -240,6 +243,7 @@ channel = photon_channel(
 | `platforms` | All except email | The platforms to answer. |
 | `allow_groups` | `False` | Answer in group conversations. |
 | `accept` | None | Called with each message. Return `False` to ignore it. Can be async. |
+| `context` | None | Called with each accepted message. Return text the model should know for this turn. Can be async. |
 | `mark_read` | `True` | Mark each accepted message as read. |
 | `typing_indicator` | `True` | Show the typing bubble while the agent works. |
 | `error_message` | Managed Agents' default | The text to send when a run fails. |
@@ -249,6 +253,23 @@ channel = photon_channel(
 
 Read receipts and typing indicators are best effort. A shared iMessage line can reject them, and the run
 continues.
+
+## Filter and enrich inbound messages
+
+`accept` decides which messages reach the agent, and `context` attaches private context to the turn. Both
+receive the `PhotonMessage` and work the same way on `photon_channel()` and `PhotonListener`:
+
+```python
+CUSTOMERS = {"+14155550100": "Ada, on the Pro plan"}
+
+channel = photon_channel(
+    accept=lambda message: message.sender_handle in CUSTOMERS,
+    context=lambda message: f"The sender is {CUSTOMERS[message.sender_handle]}.",
+)
+```
+
+The context is placed in front of the message, marked as coming from your application. The sender does not
+see it.
 
 ## Webhook verification
 

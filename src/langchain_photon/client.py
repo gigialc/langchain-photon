@@ -145,10 +145,16 @@ class PhotonClient:
         logger.debug("Photon %s", operation)
         return _dump(await method(model.model_validate(merged)))
 
-    async def _post(
-        self, path: str, *, json: Any = None, params: dict[str, str] | None = None, key: str | None = None
-    ) -> None:
-        """POST to a project route the pinned ``photonhq-api`` release has no method for yet."""
+    async def _call(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,
+        params: dict[str, str] | None = None,
+        key: str | None = None,
+    ) -> Any:
+        """Call a project route the pinned ``photonhq-api`` release has no working method for. Returns its JSON."""
         http = self._http_client
         if http is None:
             if self._direct is None:
@@ -157,15 +163,49 @@ class PhotonClient:
         headers = self.auth_headers()
         if key:
             headers["Idempotency-Key"] = key
-        response = await http.post(
-            f"{self.base_url}/v1/projects/{self.project_id}{path}", json=json, params=params, headers=headers
+        response = await http.request(
+            method, f"{self.base_url}/v1/projects/{self.project_id}{path}", json=json, params=params, headers=headers
         )
+        try:
+            body = response.json() if response.content else None
+        except ValueError:
+            body = None
         if response.status_code >= 400:
-            try:
-                body = response.json()
-            except ValueError:
-                body = None
             raise PhotonRequestError(response.status_code, body)
+        return body
+
+    async def _post(
+        self, path: str, *, json: Any = None, params: dict[str, str] | None = None, key: str | None = None
+    ) -> None:
+        await self._call("POST", path, json=json, params=params, key=key)
+
+    # -- webhooks ----------------------------------------------------------------
+
+    async def webhook_destinations(self) -> list[dict[str, Any]]:
+        """The project's webhook destinations."""
+        page = await self._call("GET", "/webhooks/destinations")
+        items = page.get("destinations") if isinstance(page, dict) else None
+        return cast(list[dict[str, Any]], items) if isinstance(items, list) else []
+
+    async def create_webhook_destination(
+        self, url: str, *, name: str = "langchain-photon", events: tuple[str, ...] = ("message.received",)
+    ) -> tuple[dict[str, Any], str]:
+        """Send the project's events to ``url``. Returns the destination and its signing secret.
+
+        Photon shows the signing secret (``whsec_...``) only in this answer. Store it; it cannot be read again.
+        """
+        created = await self._call(
+            "POST",
+            "/webhooks/destinations",
+            json={"name": name, "url": url, "apiVersion": PHOTON_API_VERSION, "enabledEvents": list(events)},
+        )
+        secret = created.get("signingSecret") if isinstance(created, dict) else None
+        if not isinstance(secret, str) or not secret.startswith("whsec_"):
+            raise PhotonRequestError(502, {"code": "NO_SIGNING_SECRET", "title": "Photon returned no signing secret"})
+        return cast(dict[str, Any], created["destination"]), secret
+
+    async def delete_webhook_destination(self, destination_id: str) -> None:
+        await self._call("DELETE", f"/webhooks/destinations/{destination_id}")
 
     # -- sending -----------------------------------------------------------------
 
