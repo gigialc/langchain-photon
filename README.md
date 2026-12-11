@@ -12,7 +12,9 @@ asyncio.run(PhotonListener(agent).run())
 
 > [!NOTE]
 >
-> **Status: proposal.** This package is not on PyPI yet. Until it is, install it from this repository:
+> **Status: proposal.** This is an independent proposal for a Photon integration with LangChain. It is not an
+> official Photon or LangChain package, and the launch material in [`docs/`](docs) is a draft written for
+> Photon's review. The package is not on PyPI yet. Until it is, install it from this repository:
 > `pip install "langchain-photon @ git+https://github.com/gigialc/langchain-photon"`. Both ways of receiving
 > have answered real messages on iMessage, see [What has run live](#what-has-run-live).
 

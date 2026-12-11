@@ -1,5 +1,8 @@
 # Blog post (draft, for photon.codes/blog)
 
+> Draft written for Photon's review as part of an independent proposal. Photon has not published or approved it.
+
+
 Modeled on Photon's Mastra and NanoClaw posts: a TLDR, why it matters, the code, what you get, how to try it.
 
 ---

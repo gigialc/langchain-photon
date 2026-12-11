@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{ name = "Photon" }]
+authors = [{ name = "gigialc" }]
 keywords = ["langchain", "deepagents", "managed-deep-agents", "photon", "imessage", "sms", "whatsapp", "telegram", "agents"]
 classifiers = [
   "Development Status :: 3 - Alpha",

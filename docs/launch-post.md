@@ -1,5 +1,8 @@
 # Launch post (draft, as @PhotonHQ)
 
+> Draft written for Photon's review as part of an independent proposal. Photon has not published or approved it.
+
+
 Modeled on LangChain's HTTP channels post (x.com/LangChain/status/2105342049700462829): what shipped in one
 line, one concrete thing it does, one line you can picture, then a link. No emoji, no hashtags.
 

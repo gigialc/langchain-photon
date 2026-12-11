@@ -5,6 +5,9 @@ description: Connect LangChain agents and Managed Agents to iMessage, SMS, Whats
 
 <!-- Proposed page for https://photon.codes/docs/beta/integrations/langchain -->
 
+> Draft written for Photon's review as part of an independent proposal. Photon has not published or approved it.
+
+
 # LangChain
 
 > Connect LangChain agents and Managed Agents to iMessage, SMS, WhatsApp, WhatsApp Business, and Telegram with langchain-photon.
