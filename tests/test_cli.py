@@ -39,6 +39,23 @@ def test_init_adds_the_channel_and_prepares_a_switched_off_webhook(
     assert SECRET not in capsys.readouterr().out
 
 
+def test_init_pins_python_for_a_project_on_an_older_one(
+    project: Path, photon: FakePhoton, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli.sys, "version_info", (3, 11, 9))
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    assert (project / ".python-version").read_text() == "3.12\n"
+
+
+def test_init_leaves_an_existing_python_pin_alone(
+    project: Path, photon: FakePhoton, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli.sys, "version_info", (3, 11, 9))
+    (project / ".python-version").write_text("3.13\n")
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    assert (project / ".python-version").read_text() == "3.13\n"
+
+
 def test_init_twice_changes_nothing(project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--dir", str(project), "init"]) == 0
     (project / "channels" / "photon.py").write_text("# mine\n")

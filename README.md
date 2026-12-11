@@ -60,7 +60,6 @@ so it answers with your laptop closed.
 ```bash
 uvx --from managed-deepagents mda init my-agent --model anthropic:claude-sonnet-5-5
 cd my-agent
-uv python pin 3.12
 uv add "langchain-photon[mda] @ git+https://github.com/gigialc/langchain-photon" langchain-anthropic
 ```
 

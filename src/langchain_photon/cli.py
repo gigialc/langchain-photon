@@ -36,6 +36,8 @@ SECRET_NAME = "PHOTON_WEBHOOK_SECRET"
 PENDING_URL = "https://pending.invalid" + EVENTS_PATH
 """Where a prepared webhook points until the agent has an address. It is switched off, so nothing is sent."""
 LANGSMITH_HOST_API = "https://api.host.langchain.com"
+MDA_PYTHON = (3, 12)
+"""The oldest Python `mda deploy` builds on. `mda init` leaves a project on whatever uv picks, often older."""
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -152,6 +154,10 @@ async def init(project: Path) -> int:
     if not (project / "agent.py").is_file():
         print(f"{project} has no agent.py. Run this in a Managed Agents project (see `mda init`).")
         return 1
+    pin = project / ".python-version"
+    if sys.version_info < MDA_PYTHON and not pin.exists():
+        pin.write_text(".".join(map(str, MDA_PYTHON)) + "\n")
+        print(f"Pinned Python {pin.read_text().strip()}, which `mda deploy` needs.")
     target = project / "channels" / "photon.py"
     if target.exists():
         print(f"{target.relative_to(project)} already exists. Left as it is.")
