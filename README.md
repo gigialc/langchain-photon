@@ -37,7 +37,7 @@ and answers each message with your agent. There is nothing to deploy.
 **1. Install**
 
 ```bash
-pip install langchain-photon langchain langchain-anthropic
+pip install "langchain-photon @ git+https://github.com/gigialc/langchain-photon" langchain langchain-anthropic
 ```
 
 **2. Add your Photon credentials**
@@ -116,7 +116,7 @@ messaging service. Slack is built in. This package adds Photon.
 In your agent project:
 
 ```bash
-uv add "langchain-photon[mda]"
+uv add "langchain-photon[mda] @ git+https://github.com/gigialc/langchain-photon"
 ```
 
 Use Python 3.12 or later for the agent project. `managed-deepagents` 0.10 declares 3.11, but `mda deploy` fails
@@ -231,7 +231,7 @@ Managed Agents answers Photon directly, so the statuses line up with Photon's
 `PhotonToolkit` works anywhere LangChain tools do.
 
 ```bash
-pip install langchain-photon
+pip install "langchain-photon @ git+https://github.com/gigialc/langchain-photon"
 ```
 
 ```python
