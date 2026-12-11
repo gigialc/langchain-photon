@@ -315,6 +315,12 @@ Three things the live runs turned up, all handled in this package:
   message with content `{"type": "typing"}`. The package calls both directly.
 - **`mda deploy` fails on Python 3.11**, although `managed-deepagents` 0.10 declares it. Use 3.12 or later.
 
+## Open questions
+
+Two things need an answer from Photon before the setup can match the eve wizard: which credential can set
+up a project's lines, and where the credentials should live on LangSmith. See
+[`docs/questions-for-photon.md`](docs/questions-for-photon.md).
+
 ## Development
 
 ```bash
