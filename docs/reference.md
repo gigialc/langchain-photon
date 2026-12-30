@@ -170,5 +170,5 @@ Three things the live runs turned up, all handled in this package:
   `send_message` failed validation, so the dependency is pinned to the tested minor.
 - **Read receipts and typing moved.** A read receipt is now `POST /spaces/{spaceId}/read`, and typing is a
   message with content `{"type": "typing"}`. The package calls both directly.
-- **`mda deploy` fails on Python 3.11**, although `managed-deepagents` 0.10 declares it. `langchain-photon init`
+- **`mda deploy` fails on Python 3.11**, although `managed-deepagents` declares it. `langchain-photon init`
   pins 3.12 when the project is on an older Python and has no pin.

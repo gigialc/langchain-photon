@@ -59,20 +59,38 @@ def test_init_leaves_an_existing_python_pin_alone(
 def test_init_twice_changes_nothing(project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--dir", str(project), "init"]) == 0
     (project / "channels" / "photon.py").write_text("# mine\n")
-    first = photon.destinations[0]["destinationId"]
+    first = photon.destinations[0]["id"]
     assert cli.main(["--dir", str(project), "init"]) == 0
     assert (project / "channels" / "photon.py").read_text() == "# mine\n"
-    assert [d["destinationId"] for d in photon.destinations] == [first]
+    assert [d["id"] for d in photon.destinations] == [first]
     assert "already prepared" in capsys.readouterr().out
 
 
 def test_init_remakes_the_webhook_when_its_secret_is_lost(project: Path, photon: FakePhoton) -> None:
     assert cli.main(["--dir", str(project), "init"]) == 0
-    first = photon.destinations[0]["destinationId"]
+    first = photon.destinations[0]["id"]
     (project / ".env").unlink()
     assert cli.main(["--dir", str(project), "init"]) == 0
     (remade,) = photon.destinations
-    assert remade["destinationId"] != first
+    assert remade["id"] != first
+
+
+@pytest.mark.parametrize(("id_field", "flat_created"), [("id", True), ("destinationId", False)])
+def test_setup_reads_each_way_photon_has_answered_for_a_destination(
+    project: Path, photon: FakePhoton, id_field: str, flat_created: bool
+) -> None:
+    photon.id_field, photon.flat_created = id_field, flat_created
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    assert f"PHOTON_WEBHOOK_SECRET={SECRET}" in (project / ".env").read_text()
+    first = photon.destinations[0][id_field]
+    (project / ".env").unlink()
+    assert cli.main(["--dir", str(project), "init"]) == 0
+    (remade,) = photon.destinations
+    assert remade[id_field] != first
+    assert cli.main(["--dir", str(project), "connect", AGENT_URL]) == 0
+    (destination,) = photon.destinations
+    assert destination["url"] == ENDPOINT
+    assert destination["status"] == "enabled"
 
 
 def test_init_refuses_a_directory_that_is_not_an_agent_project(tmp_path: Path) -> None:
@@ -95,11 +113,11 @@ def test_connect_points_the_prepared_webhook_at_the_agent_and_switches_it_on(
     project: Path, photon: FakePhoton, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cli.main(["--dir", str(project), "init"]) == 0
-    prepared = photon.destinations[0]["destinationId"]
+    prepared = photon.destinations[0]["id"]
     capsys.readouterr()
     assert cli.main(["--dir", str(project), "connect", AGENT_URL]) == 0
     (destination,) = photon.destinations
-    assert destination["destinationId"] == prepared
+    assert destination["id"] == prepared
     assert destination["url"] == ENDPOINT
     assert destination["status"] == "enabled"
     out = capsys.readouterr().out

@@ -258,7 +258,7 @@ def photon_channel(
             from the same person join the active run at its next model call.
     """
     if sys.version_info < (3, 12):
-        # managed-deepagents 0.10 declares 3.11, but its runtime fails there with a pydantic TypedDict error.
+        # managed-deepagents declares 3.11, but its runtime fails there with a pydantic TypedDict error.
         raise RuntimeError("photon_channel() needs Python 3.12 or later, because Managed Agents does.")
     try:
         from managed_deepagents import channels

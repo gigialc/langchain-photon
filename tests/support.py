@@ -128,6 +128,10 @@ class FakePhoton:
     fail: dict[str, int] = field(default_factory=dict)
     history: list[dict[str, Any]] = field(default_factory=list)
     destinations: list[dict[str, Any]] = field(default_factory=list)
+    id_field: str = "id"
+    """The name of a webhook destination's ID. Photon called it ``destinationId`` before ``id``."""
+    flat_created: bool = False
+    """Answer a created destination with its fields at the top level, not under ``destination``."""
 
     def client(self) -> PhotonClient:
         http = httpx.AsyncClient(transport=httpx.MockTransport(self._handle))
@@ -168,16 +172,18 @@ class FakePhoton:
         if path == "/webhooks/destinations" and request.method == "GET":
             return httpx.Response(200, json={"destinations": self.destinations})
         if path == "/webhooks/destinations" and request.method == "POST":
-            destination = {**json.loads(request.content), "destinationId": f"pho_whd_{len(self.requests)}"}
+            destination = {**json.loads(request.content), self.id_field: f"pho_whd_{len(self.requests)}"}
             self.destinations.append(destination)
-            return httpx.Response(201, json={"destination": destination, "signingSecret": SECRET})
+            created = dict(destination) if self.flat_created else {"destination": destination}
+            return httpx.Response(201, json={**created, "signingSecret": SECRET})
         if path.startswith("/webhooks/destinations/") and request.method == "PATCH":
             for destination in self.destinations:
-                if destination["destinationId"] == path.rsplit("/", 1)[-1]:
+                if destination[self.id_field] == path.rsplit("/", 1)[-1]:
                     destination.update(json.loads(request.content))
             return httpx.Response(200, json={})
         if path.startswith("/webhooks/destinations/") and request.method == "DELETE":
-            self.destinations = [d for d in self.destinations if d["destinationId"] != path.rsplit("/", 1)[-1]]
+            last = path.rsplit("/", 1)[-1]
+            self.destinations = [d for d in self.destinations if d[self.id_field] != last]
             return httpx.Response(204)
         if request.method == "POST" and path == "/messages":
             body = json.loads(request.content)

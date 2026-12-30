@@ -125,6 +125,11 @@ def agent_name(project: Path) -> str:
     return found.group(1) if found else project.name
 
 
+def _destination_id(destination: dict[str, Any]) -> str:
+    """A webhook destination's ID. Photon has named the field both ``id`` and ``destinationId``."""
+    return str(destination.get("id") or destination["destinationId"])
+
+
 def _webhook_name(project: Path) -> str:
     return f"langchain-photon: {agent_name(project)}"
 
@@ -180,7 +185,7 @@ async def init(project: Path) -> int:
             print("The Photon webhook is already prepared.")
         else:
             for destination in mine:
-                await client.delete_webhook_destination(str(destination["destinationId"]))
+                await client.delete_webhook_destination(_destination_id(destination))
             _, secret = await client.create_webhook_destination(PENDING_URL, name=name, enabled=False)
             write_env(project / ".env", SECRET_NAME, secret)
             print(f"Prepared the Photon webhook and saved {SECRET_NAME} to .env.")
@@ -198,11 +203,11 @@ async def connect(project: Path, agent_url: str | None) -> int:
         name = _webhook_name(project)
         mine = [d for d in await client.webhook_destinations() if d.get("name") == name]
         if mine and read_env(project / ".env").get(SECRET_NAME):
-            await client.update_webhook_destination(str(mine[0]["destinationId"]), url=url, enabled=True)
+            await client.update_webhook_destination(_destination_id(mine[0]), url=url, enabled=True)
             print(f"Photon now sends texts to {url}")
         else:
             for destination in mine:
-                await client.delete_webhook_destination(str(destination["destinationId"]))
+                await client.delete_webhook_destination(_destination_id(destination))
             _, secret = await client.create_webhook_destination(url, name=name)
             write_env(project / ".env", SECRET_NAME, secret)
             print(f"Photon now sends texts to {url}")

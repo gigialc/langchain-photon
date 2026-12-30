@@ -214,7 +214,9 @@ class PhotonClient:
         secret = created.get("signingSecret") if isinstance(created, dict) else None
         if not isinstance(secret, str) or not secret.startswith("whsec_"):
             raise PhotonRequestError(502, {"code": "NO_SIGNING_SECRET", "title": "Photon returned no signing secret"})
-        return cast(dict[str, Any], created["destination"]), secret
+        # Photon has answered both ways: the destination under "destination", or its fields at the top level.
+        destination = created.get("destination")
+        return cast(dict[str, Any], destination if isinstance(destination, dict) else created), secret
 
     async def update_webhook_destination(
         self, destination_id: str, *, url: str | None = None, enabled: bool | None = None
