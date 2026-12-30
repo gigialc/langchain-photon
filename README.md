@@ -34,8 +34,11 @@ Run every command yourself. Stop only where a step below says to ask me.
      PHOTON_API_KEY
      ANTHROPIC_API_KEY
      LANGSMITH_API_KEY   hosted only
-   If I have no Photon project yet, send me to https://photon.codes/docs/beta/get-started/project and then
-   https://photon.codes/docs/beta/get-started/imessage.
+   If I have no Photon project yet, give me these two links, each on its own line:
+     Create a project and API key:
+     https://photon.codes/docs/beta/get-started/project
+     Connect iMessage:
+     https://photon.codes/docs/beta/get-started/imessage
 
 3a. On this computer:
      uv init text-agent && cd text-agent
