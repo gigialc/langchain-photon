@@ -14,6 +14,53 @@ channel = photon_channel()
 > [LangChain](https://docs.langchain.com). It is not an official Photon or LangChain package and is not on
 > PyPI, so the commands below install it from this repository.
 
+## Let your AI set it up
+
+Paste this into Claude Code, Cursor, Codex or any coding agent. It does the whole setup and only stops to
+ask you for keys.
+
+```text
+Set up a LangChain agent that I can text on iMessage, using langchain-photon:
+https://github.com/gigialc/langchain-photon
+
+Run every command yourself. Stop only where a step below says to ask me.
+
+1. Ask me: run the agent on this computer (simplest, it answers while the program runs), or host it on
+   LangSmith (it answers with my computer off, needs the LangSmith Plus plan)?
+
+2. Keys. Never ask me to paste a key into this chat. Write the names below into the project's .env with
+   empty values, tell me to fill them in, and wait until I say done.
+     PHOTON_PROJECT_ID   starts with pho_prj_
+     PHOTON_API_KEY
+     ANTHROPIC_API_KEY
+     LANGSMITH_API_KEY   hosted only
+   If I have no Photon project yet, send me to https://photon.codes/docs/beta/get-started/project and then
+   https://photon.codes/docs/beta/get-started/imessage.
+
+3a. On this computer:
+     uv init text-agent && cd text-agent
+     uv add "langchain-photon @ git+https://github.com/gigialc/langchain-photon" langchain langchain-anthropic
+   Write main.py from "Option A" in the repository's README. After step 2, run
+   `uv run langchain-photon check`, which must print the number to text. Then start
+   `uv run --env-file .env main.py` in the background and leave it running.
+
+3b. Hosted on LangSmith:
+     uvx --from managed-deepagents mda init my-agent --model anthropic:claude-sonnet-5-5
+     cd my-agent
+     uv add "langchain-photon[mda] @ git+https://github.com/gigialc/langchain-photon" langchain-anthropic
+   After step 2, run these in order:
+     uv run langchain-photon init      must end with "Next: `mda deploy`". If it fails, fix that first.
+     uv run mda deploy                 ask me before this one: it creates a hosted deployment.
+     uv run langchain-photon connect   prints the number to text.
+
+4. Tell me the number and ask me to text it. If no answer comes, read the errors
+   (3a: the program's output, 3b: `uv run mda logs --no-follow --level error`) and fix them.
+   "channel verification failed" means the agent was deployed before `langchain-photon init` saved
+   PHOTON_WEBHOOK_SECRET to .env: run `uv run mda deploy` again.
+```
+
+Or do it by hand:
+
 ## Before you start
 
 You need three things. Each is set up once, on its website:
